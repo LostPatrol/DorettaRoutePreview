@@ -2,9 +2,9 @@
 
 ![Doretta Route Preview](docs/cover.png)
 
-A Deep Rock Galactic mod for Escort Duty. While Doretta drives, golden chevrons flow along the next 15 metres of her planned route. They show through nearby rock and disappear at stops. Hold Tab for the full remaining route on the Terrain Scanner.
+A Deep Rock Galactic mod for Escort Duty. While Doretta drives, thin, pale gold chevrons drift along the next 15 metres of her planned route. They dim behind rock and disappear at stops. Hold Tab for the full remaining route on the Terrain Scanner.
 
-执勤护送中，朵蕾妲发车后，金色箭头会沿车前约 15 米的规划路线流动。近处隔着岩壁也能看见，停车时自动隐藏。箭头跟随路线起伏，可能悬空或穿入岩石。按住 Tab 可在地形扫描仪上查看剩余路线。
+执勤护送中，朵蕾妲发车后，淡金色 V 形光带沿车前约 15 米的规划路线缓慢流动。光带随路线起伏，隔着岩壁时变淡，停车时自动隐藏。按住 Tab 可在地形扫描仪上查看剩余路线。
 
 ![Cave view / 洞穴实机画面](docs/cave.png)
 

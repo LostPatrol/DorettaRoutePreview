@@ -118,8 +118,9 @@ void DrawRoute(UEdGraph* G, UStaticMesh* Mesh, UStaticMesh* Cave)
         Math(G, TEXT("Add_FloatFloat"), Read(G, TEXT("Progress")), Phase), nullptr, TEXT("245.0")));
 
     // Use a fixed spacing independent of the scanner's full-length budget.
+    auto* Drift = Math(G, TEXT("Multiply_FloatFloat"), Clock, nullptr, TEXT("80"));
     auto* WindowStart = Math(G, TEXT("Add_FloatFloat"), Read(G, TEXT("Progress")),
-        Math(G, TEXT("Add_FloatFloat"), Math(G, TEXT("Percent_FloatFloat"), Flow, nullptr, TEXT("225")), nullptr, TEXT("245")));
+        Math(G, TEXT("Add_FloatFloat"), Math(G, TEXT("Percent_FloatFloat"), Drift, nullptr, TEXT("225")), nullptr, TEXT("245")));
     auto* NearLoop = Each(G, Start, Read(G, TEXT("CaveArrows")));
     auto* NearArrow = Pin(NearLoop, TEXT("Array Element"));
     auto* NearStep = Math(G, TEXT("Multiply_FloatFloat"), Pin(NearLoop, TEXT("Array Index")), nullptr, TEXT("225"));
@@ -132,7 +133,15 @@ void DrawRoute(UEdGraph* G, UStaticMesh* Mesh, UStaticMesh* Cave)
     Pin(NearPose, TEXT("CoordinateSpace"))->DefaultValue = TEXT("World");
     auto* NearPlace = Call(G, USceneComponent::StaticClass(), TEXT("K2_SetWorldTransform"), Then(NearInRange), NearArrow);
     Wire(Out(NearPose), NearPlace, TEXT("NewTransform"));
-    CaveVisible(G, Then(NearPlace), NearArrow, true);
+    // Pass distances in spline space, including the actual end on a shortened route.
+    auto* Data = UPrimitiveComponent::StaticClass();
+    auto* Ahead = Call(G, Data, TEXT("SetCustomPrimitiveDataFloat"), Then(NearPlace), NearArrow);
+    Pin(Ahead, TEXT("DataIndex"))->DefaultValue = TEXT("0");
+    Wire(Math(G, TEXT("Subtract_FloatFloat"), NearDistance, Read(G, TEXT("Progress"))), Ahead, TEXT("Value"));
+    auto* Left = Call(G, Data, TEXT("SetCustomPrimitiveDataFloat"), Then(Ahead), NearArrow);
+    Pin(Left, TEXT("DataIndex"))->DefaultValue = TEXT("1");
+    Wire(Math(G, TEXT("Subtract_FloatFloat"), End, NearDistance), Left, TEXT("Value"));
+    CaveVisible(G, Then(Left), NearArrow, true);
     CaveVisible(G, Else(NearInRange), NearArrow, false);
 
     auto* Open = MapOpen(G, Pin(NearLoop, TEXT("Completed")));

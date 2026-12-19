@@ -61,6 +61,6 @@ $output = Join-Path $dist 'DorettaRoutePreview_P.pak'
 Copy-Item -LiteralPath $pak -Destination $output -Force
 Get-FileHash -LiteralPath $output -Algorithm SHA256
 
-$zip = Join-Path $dist 'DorettaRoutePreview-1.1.0.zip'
+$zip = Join-Path $dist 'DorettaRoutePreview-1.2.0.zip'
 Compress-Archive -LiteralPath $output -DestinationPath $zip -Force
 Get-FileHash -LiteralPath $zip -Algorithm SHA256

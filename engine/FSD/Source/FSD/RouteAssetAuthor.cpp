@@ -27,6 +27,8 @@
 #include "K2Node_VariableGet.h"
 #include "K2Node_VariableSet.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialExpressionCustom.h"
+#include "Materials/MaterialExpressionScalarParameter.h"
 #include "Materials/MaterialExpressionConstant3Vector.h"
 #include "Misc/PackageName.h"
 #include "Modules/ModuleManager.h"
@@ -113,12 +115,53 @@ UMaterial* CaveGold()
     M->BlendMode = BLEND_Translucent;
     M->SetShadingModel(MSM_Unlit);
     M->bDisableDepthTest = true;
-    M->Opacity.Constant = 0.44f;
-    M->Opacity.UseConstant = true;
     auto* Color = NewObject<UMaterialExpressionConstant3Vector>(M);
-    Color->Constant = FLinearColor(2.2f, 1.05f, 0.06f);
+    Color->Constant = FLinearColor(0.92f, 0.72f, 0.42f);
     M->Expressions.Add(Color);
     M->EmissiveColor.Expression = Color;
+
+    // One layer per pixel. A closed mesh would accumulate opacity through both faces.
+    auto* Alpha = NewObject<UMaterialExpressionCustom>(M);
+    M->Expressions.Add(Alpha);
+    Alpha->OutputType = CMOT_Float1;
+    Alpha->Inputs.Reset();
+    auto Bind = [&](const TCHAR* Key, UMaterialExpression* Value)
+    {
+        M->Expressions.Add(Value);
+        auto& Input = Alpha->Inputs.AddDefaulted_GetRef();
+        Input.InputName = Key;
+        Input.Input.Connect(0, Value);
+    };
+    auto Expr = [&](const TCHAR* Type)
+    {
+        const FString Path = FString(TEXT("/Script/Engine.MaterialExpression")) + Type;
+        return NewObject<UMaterialExpression>(M, FindObjectChecked<UClass>(nullptr, *Path));
+    };
+    Bind(TEXT("Tex"), Expr(TEXT("TextureCoordinate")));
+    Bind(TEXT("SceneZ"), Expr(TEXT("SceneDepth")));
+    Bind(TEXT("GuideZ"), Expr(TEXT("PixelDepth")));
+    Bind(TEXT("Seconds"), Expr(TEXT("Time")));
+    auto* Along = NewObject<UMaterialExpressionScalarParameter>(M);
+    Along->ParameterName = TEXT("AheadCm");
+    Along->bUseCustomPrimitiveData = true;
+    Along->PrimitiveDataIndex = 0;
+    Bind(TEXT("Ahead"), Along);
+    auto* Remaining = NewObject<UMaterialExpressionScalarParameter>(M);
+    Remaining->ParameterName = TEXT("ToEndCm");
+    Remaining->bUseCustomPrimitiveData = true;
+    Remaining->PrimitiveDataIndex = 1;
+    Bind(TEXT("LeftCm"), Remaining);
+    Alpha->Code = TEXT(
+        "float2 q=(Tex-.5)*float2(80,116); "
+        "float2 axis=float2(-44,50); q.y=abs(q.y); q.x-=22; "
+        "float d=length(q-axis*saturate(dot(q,axis)/dot(axis,axis))); "
+        "float band=1-smoothstep(3,8,d); "
+        "float ends=smoothstep(245,480,Ahead)*smoothstep(0,260,LeftCm); "
+        "float wave=.5+.5*cos(.009*(Ahead-Seconds*190)); "
+        "float hidden=smoothstep(-3,12,GuideZ-SceneZ); "
+        "float opacity=lerp(.16+.08*wave,.06+.04*wave,hidden); "
+        "return opacity*band*ends*smoothstep(85,165,GuideZ)*(1-smoothstep(2400,2950,GuideZ));");
+    M->Opacity.Connect(0, Alpha);
     M->PostEditChange();
     return M;
 }
@@ -133,19 +176,30 @@ UStaticMesh* MakeMesh(const TCHAR* Name, UMaterial* Material, bool Cave = false)
     const FName Slot(TEXT("Route"));
     Attr.GetPolygonGroupMaterialSlotNames()[Group] = Slot;
     Asset->GetStaticMaterials().Add(FStaticMaterial(Material, Slot, Slot));
-    // A continuous > silhouette when viewed from either side of the scanner.
-    for (float Y : {-65.f, 65.f})
-    {
-        const FVector2D Wing[] = {{55,0},{-16,Y},{-61,Y},{10,0}};
-        AddPrism(Mesh, Group, MakeArrayView(Wing), Cave ? 2.f : 13.f);
-    }
     if (Cave)
     {
+        // A slightly tilted plane makes the V readable from behind the vehicle.
         auto Positions = Attr.GetVertexPositions();
-        for (auto Id : Mesh.Vertices().GetElementIDs())
+        auto UV = Attr.GetVertexInstanceUVs();
+        UV.SetNumIndices(1);
+        TArray<FVertexInstanceID> Corners;
+        for (auto T : {FVector2D(0,0), FVector2D(1,0), FVector2D(1,1), FVector2D(0,1)})
         {
-            auto& P = Positions[Id];
-            P.Z += 80.f + 0.55f * P.X;
+            const auto Id = Mesh.CreateVertex();
+            float X = (T.X - .5f) * 80.f;
+            Positions[Id] = FVector(X, (T.Y - .5f) * 116.f, 235.f + .5f * X);
+            auto Instance = Mesh.CreateVertexInstance(Id);
+            UV.Set(Instance, 0, T);
+            Corners.Add(Instance);
+        }
+        Mesh.CreatePolygon(Group, Corners);
+    }
+    else
+    {
+        for (float Y : {-65.f, 65.f})
+        {
+            const FVector2D Wing[] = {{55,0},{-16,Y},{-61,Y},{10,0}};
+            AddPrism(Mesh, Group, MakeArrayView(Wing), 13.f);
         }
     }
     UStaticMesh::FBuildMeshDescriptionsParams Params;
