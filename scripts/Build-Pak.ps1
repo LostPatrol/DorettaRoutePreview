@@ -34,7 +34,7 @@ Invoke-Stage $editor 'cook' ($common + @('-run=Cook','-TargetPlatform=WindowsNoE
     "-OutputDir=$run/Cooked",'-NoDefaultMaps','-NoGameAlwaysCook','-unversioned',"-abslog=$run/cook-engine.log"))
 $cooked = Join-Path $run 'Cooked/FSD'
 $response = Join-Path $run 'pak-response.txt'
-$owned = 'InitCave','BP_DorettaRoute','M_DozerGold','SM_DozerChevron'
+$owned = 'InitCave','BP_DorettaRoute','M_DozerGold','SM_DozerChevron','M_CaveGold','SM_CaveChevron'
 $files = @(Get-ChildItem -LiteralPath "$cooked/Content/DorettaRoutePreview" -File | Where-Object BaseName -in $owned | Sort-Object Name)
 if (@($files | Where-Object Extension -eq '.uasset').Count -ne $owned.Count) { throw 'Missing a cooked scanner route package.' }
 if (Get-ChildItem -LiteralPath "$cooked/Content" -Filter 'ShaderArchive-FSD-*.ushaderbytecode' -File) {
@@ -47,8 +47,8 @@ $pak = Join-Path $run 'DorettaRoutePreview_P.pak'
 Invoke-Stage $unrealPak 'pack' @($pak,"-Create=$response",'-abslog=NUL')
 Invoke-Stage $unrealPak 'verify' @($pak,'-Verify','-abslog=NUL')
 Invoke-Stage $unrealPak 'list' @($pak,'-List','-abslog=NUL')
-if (!(Select-String -LiteralPath "$run/verify.log" -SimpleMatch 'healthy, 8 files checked' -Quiet)) {
-    throw 'Expected exactly four cooked asset pairs.'
+if (!(Select-String -LiteralPath "$run/verify.log" -SimpleMatch 'healthy, 12 files checked' -Quiet)) {
+    throw 'Expected exactly six cooked asset pairs.'
 }
 $listing = Get-Content "$run/list.log" -Raw
 if (!$listing.Contains('Mount point ../../../FSD/Content/DorettaRoutePreview/')) { throw 'Incorrect mount point.' }
@@ -61,6 +61,6 @@ $output = Join-Path $dist 'DorettaRoutePreview_P.pak'
 Copy-Item -LiteralPath $pak -Destination $output -Force
 Get-FileHash -LiteralPath $output -Algorithm SHA256
 
-$zip = Join-Path $dist 'DorettaRoutePreview-1.0.0.zip'
+$zip = Join-Path $dist 'DorettaRoutePreview-1.1.0.zip'
 Compress-Archive -LiteralPath $output -DestinationPath $zip -Force
 Get-FileHash -LiteralPath $zip -Algorithm SHA256

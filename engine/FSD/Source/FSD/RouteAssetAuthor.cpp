@@ -105,8 +105,25 @@ void AddPrism(FMeshDescription& Mesh, FPolygonGroupID Group, TArrayView<const FV
     }
 }
 
-// Build the scanner's capture-only strip mesh.
-UStaticMesh* MakeMesh(const TCHAR* Name, UMaterial* Material)
+// The cave strip tilts up toward its tip so it reads from behind the drill.
+UMaterial* CaveGold()
+{
+    auto* M = NewObject<UMaterial>(MakePackage(TEXT("M_CaveGold")), TEXT("M_CaveGold"), RF_Public | RF_Standalone);
+    M->TwoSided = true;
+    M->BlendMode = BLEND_Translucent;
+    M->SetShadingModel(MSM_Unlit);
+    M->bDisableDepthTest = true;
+    M->Opacity.Constant = 0.44f;
+    M->Opacity.UseConstant = true;
+    auto* Color = NewObject<UMaterialExpressionConstant3Vector>(M);
+    Color->Constant = FLinearColor(2.2f, 1.05f, 0.06f);
+    M->Expressions.Add(Color);
+    M->EmissiveColor.Expression = Color;
+    M->PostEditChange();
+    return M;
+}
+
+UStaticMesh* MakeMesh(const TCHAR* Name, UMaterial* Material, bool Cave = false)
 {
     auto* Asset = NewObject<UStaticMesh>(MakePackage(Name), Name, RF_Public | RF_Standalone);
     FMeshDescription Mesh;
@@ -120,7 +137,16 @@ UStaticMesh* MakeMesh(const TCHAR* Name, UMaterial* Material)
     for (float Y : {-65.f, 65.f})
     {
         const FVector2D Wing[] = {{55,0},{-16,Y},{-61,Y},{10,0}};
-        AddPrism(Mesh, Group, MakeArrayView(Wing), 13.f);
+        AddPrism(Mesh, Group, MakeArrayView(Wing), Cave ? 2.f : 13.f);
+    }
+    if (Cave)
+    {
+        auto Positions = Attr.GetVertexPositions();
+        for (auto Id : Mesh.Vertices().GetElementIDs())
+        {
+            auto& P = Positions[Id];
+            P.Z += 80.f + 0.55f * P.X;
+        }
     }
     UStaticMesh::FBuildMeshDescriptionsParams Params;
     Params.bBuildSimpleCollision = false;
@@ -216,9 +242,9 @@ void Publish(UEdGraph* G, FPin Exec)
     Call(G, AActor::StaticClass(), TEXT("K2_DestroyActor"), Else(Present));
 }
 
-void DrawRoute(UEdGraph* G, UStaticMesh* Mesh);
+void DrawRoute(UEdGraph* G, UStaticMesh* Mesh, UStaticMesh* Cave);
 
-UBlueprint* MakeRoute(UStaticMesh* Mesh)
+UBlueprint* MakeRoute(UStaticMesh* Mesh, UStaticMesh* Cave)
 {
     auto* BP = Blueprint(TEXT("BP_DorettaRoute"));
     using K = UEdGraphSchema_K2;
@@ -226,6 +252,7 @@ UBlueprint* MakeRoute(UStaticMesh* Mesh)
     Field(BP, TEXT("Route"), K::PC_Struct, TBaseStructure<FVector>::Get(), true, true);
     Field(BP, TEXT("Curve"), K::PC_Object, USplineComponent::StaticClass());
     Field(BP, TEXT("Arrows"), K::PC_Object, UTerrainScannerStaticMesh::StaticClass(), true);
+    Field(BP, TEXT("CaveArrows"), K::PC_Object, UStaticMeshComponent::StaticClass(), true);
     Field(BP, TEXT("Cached"), K::PC_Struct, TBaseStructure<FVector>::Get(), true);
     Field(BP, TEXT("Scanner"), K::PC_Object, ATerrainScannerItem::StaticClass());
     Field(BP, TEXT("Spacing"), K::PC_Float);
@@ -236,7 +263,7 @@ UBlueprint* MakeRoute(UStaticMesh* Mesh)
     auto* Add = Component(G, BeginPlay(G), USplineComponent::StaticClass(), false);
     auto* Ready = Store(G, Then(Add), TEXT("Curve"), Cast(G, Out(Add), USplineComponent::StaticClass()));
     Publish(G, Timer(G, Ready, TEXT("DrawDozer"), TEXT("0.066667")));
-    DrawRoute(G, Mesh);
+    DrawRoute(G, Mesh, Cave);
     FKismetEditorUtilities::CompileBlueprint(BP);
     if (BP->Status == BS_Error) return nullptr;
     auto* Defaults = CastChecked<AActor>(BP->GeneratedClass->GetDefaultObject());
@@ -254,7 +281,10 @@ int32 URouteAssetAuthorCommandlet::Main(const FString&)
     auto* Gold = MakeMaterial(TEXT("M_DozerGold"));
     auto* Arrow = MakeMesh(TEXT("SM_DozerChevron"), Gold);
     if (!Arrow || !Save(Gold) || !Save(Arrow)) return 1;
-    auto* Route = MakeRoute(Arrow);
+    auto* Glow = CaveGold();
+    auto* Cave = MakeMesh(TEXT("SM_CaveChevron"), Glow, true);
+    if (!Cave || !Save(Glow) || !Save(Cave)) return 1;
+    auto* Route = MakeRoute(Arrow, Cave);
     if (!Route || !Save(Route)) return 1;
     auto* Init = MakeInit(Route->GeneratedClass);
     return Init->Status != BS_Error && Save(Init) ? 0 : 1;

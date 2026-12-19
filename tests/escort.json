@@ -1,0 +1,1 @@
+{"mission":"Escort","players":2,"god":true,"install":{"Host":{"paks":["../dist/DorettaRoutePreview_P.pak"]},"Guest":{"paks":["../dist/DorettaRoutePreview_P.pak"]}},"script":"escort.js"}

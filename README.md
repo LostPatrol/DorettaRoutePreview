@@ -2,9 +2,11 @@
 
 ![Doretta Route Preview](docs/cover.png)
 
-A Deep Rock Galactic mod for Escort Duty. Open the Terrain Scanner after Doretta starts driving to see moving golden chevrons along her planned path. The arrows point in the direction of travel and disappear at stops.
+A Deep Rock Galactic mod for Escort Duty. While Doretta drives, golden chevrons flow along the next 15 metres of her planned route. They show through nearby rock and disappear at stops. Hold Tab for the full remaining route on the Terrain Scanner.
 
-在执勤护送任务中，朵蕾妲发车后按住 Tab 打开地形扫描仪。金色箭头沿原版规划路线向前流动，已经走过的路段自动收起。停车时隐藏，重新发车后恢复。
+执勤护送中，朵蕾妲发车后，金色箭头会沿车前约 15 米的规划路线流动。近处隔着岩壁也能看见，停车时自动隐藏。箭头跟随路线起伏，可能悬空或穿入岩石。按住 Tab 可在地形扫描仪上查看剩余路线。
+
+![Cave view / 洞穴实机画面](docs/cave.png)
 
 ![Doretta’s route on the Terrain Scanner / 掘进机路线实机演示](docs/route.gif)
 
